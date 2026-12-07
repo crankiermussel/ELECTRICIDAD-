@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Momento de torsión en una espira - RA</title>
+<script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js@3.4.5/aframe/build/aframe-ar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/aframe-extras@6.1.1/dist/aframe-extras.min.js"></script>
+<style>
+*{box-sizing:border-box} body{margin:0;overflow:hidden;font-family:Arial,sans-serif}
+#aviso,#estado{position:fixed;left:8px;right:8px;z-index:10;text-align:center;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none}
+#aviso{top:10px;font-size:14px} #estado{top:40px;font-size:12px}
+#leyenda{position:fixed;bottom:12px;left:8px;z-index:10;max-width:190px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;padding:8px 10px;border-radius:8px;pointer-events:none}
+#leyenda b{display:block;margin-bottom:4px} #leyenda div{display:flex;align-items:center;margin:3px 0}
+#leyenda span{flex:0 0 12px;width:12px;height:12px;border-radius:3px;margin-right:6px;border:1px solid rgba(255,255,255,.4)}
+#zoom{position:fixed;z-index:20;right:12px;bottom:16px;display:flex;flex-direction:column;gap:8px;align-items:center}
+#zoom button{width:48px;height:48px;border:1px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(0,0,0,.72);color:white;font-size:27px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.35);touch-action:manipulation}
+#zoom button:active{background:rgba(40,120,190,.9)} #escala{min-width:58px;padding:4px 6px;border-radius:10px;color:white;background:rgba(0,0,0,.65);text-align:center;font-size:11px}
+</style>
+</head>
+<body>
+<div id="aviso">Apunta la cámara al marcador Hiro</div>
+<div id="estado">Usa + / − o pellizca con dos dedos para cambiar el tamaño</div>
+<div id="leyenda"><b>Código de colores</b>
+<div><span style="background:#e66120"></span>Espira (cobre)</div>
+<div><span style="background:#00ccff"></span>Campo magnético B</div>
+<div><span style="background:#ffd900"></span>Corriente i</div>
+<div><span style="background:#ff0505"></span>Fuerza F</div>
+<div><span style="background:#0dcc59"></span>Normal n / momento μ</div>
+<div><span style="background:#ff00d9"></span>Momento de torsión τ</div>
+<div><span style="background:#e6e6e6"></span>Eje de rotación z</div></div>
+<div id="zoom">
+<button id="mas" type="button" aria-label="Aumentar tamaño">+</button>
+<div id="escala">Tamaño 0.30</div>
+<button id="menos" type="button" aria-label="Reducir tamaño">−</button>
+<button id="reiniciar" type="button" aria-label="Restablecer tamaño" style="font-size:17px">↺</button>
+</div>
+
+<a-scene embedded vr-mode-ui="enabled:false"
+ renderer="alpha:true; antialias:true; colorManagement:true"
+ arjs="sourceType:webcam; debugUIEnabled:false; detectionMode:mono; trackingMethod:best;">
+<a-entity light="type:ambient; intensity:1.2; color:#ffffff"></a-entity>
+<a-entity light="type:directional; intensity:1.6; color:#ffffff" position="1 3 2"></a-entity>
+<a-entity light="type:directional; intensity:0.8; color:#ffffff" position="-2 1 -1"></a-entity>
+<a-marker preset="hiro" smooth="true" smoothCount="10" smoothTolerance="0.01" smoothThreshold="5">
+<a-entity id="modelo" gltf-model="url(torque.glb?v=2)"
+ animation-mixer="clip:*; loop:repeat"
+ scale="0.30 0.30 0.30" position="0 0.15 0"></a-entity>
+</a-marker>
+<a-entity camera></a-entity>
+</a-scene>
+
+<script>
+(() => {
+ const modelo=document.getElementById('modelo');
+ const marcador=document.querySelector('a-marker');
+ const etiqueta=document.getElementById('escala');
+ const INICIAL=0.30, MIN=0.05, MAX=1.50, PASO=0.05;
+ let escala=INICIAL, distanciaInicial=null, escalaAlPellizcar=escala;
+ function aplicar(valor){
+   escala=Math.max(MIN,Math.min(MAX,valor));
+   const s=Number(escala.toFixed(2));
+   modelo.setAttribute('scale',`${s} ${s} ${s}`);
+   etiqueta.textContent=`Tamaño ${s.toFixed(2)}`;
+ }
+ document.getElementById('mas').addEventListener('click',()=>aplicar(escala+PASO));
+ document.getElementById('menos').addEventListener('click',()=>aplicar(escala-PASO));
+ document.getElementById('reiniciar').addEventListener('click',()=>aplicar(INICIAL));
+ function distancia(a,b){return Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY)}
+ document.addEventListener('touchstart',e=>{
+   if(e.touches.length===2){distanciaInicial=distancia(e.touches[0],e.touches[1]);escalaAlPellizcar=escala;}
+ },{passive:true});
+ document.addEventListener('touchmove',e=>{
+   if(e.touches.length===2 && distanciaInicial){
+     aplicar(escalaAlPellizcar*(distancia(e.touches[0],e.touches[1])/distanciaInicial));
+     e.preventDefault();
+   }
+ },{passive:false});
+ document.addEventListener('touchend',e=>{if(e.touches.length<2)distanciaInicial=null;});
+ marcador.addEventListener('markerFound',()=>{document.getElementById('aviso').style.display='none';});
+ marcador.addEventListener('markerLost',()=>{document.getElementById('aviso').style.display='block';});
+ modelo.addEventListener('model-error',()=>{
+   document.getElementById('estado').textContent='No se pudo cargar torque.glb. Verifica que esté junto a index.html en GitHub.';
+ });
+ aplicar(INICIAL);
+})();
+</script>
+</body>
+</html>
