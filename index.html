@@ -1,0 +1,507 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+<title>Momento de torsión en una espira - RA</title>
+
+<!-- A-Frame -->
+<script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
+
+<!-- AR.js -->
+<script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js@3.4.5/aframe/build/aframe-ar.js"></script>
+
+<!-- Animaciones GLB -->
+<script src="https://cdn.jsdelivr.net/npm/aframe-extras@6.1.1/dist/aframe-extras.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+}
+
+/* Mensajes superiores */
+#aviso,
+#estado {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    z-index: 10;
+    text-align: center;
+    color: white;
+    text-shadow: 0 1px 4px black;
+    pointer-events: none;
+}
+
+#aviso {
+    top: 10px;
+    font-size: 14px;
+}
+
+#estado {
+    top: 40px;
+    font-size: 12px;
+}
+
+/* Leyenda */
+#leyenda {
+    position: fixed;
+    bottom: 12px;
+    left: 8px;
+    z-index: 10;
+    max-width: 190px;
+    background: rgba(0,0,0,.68);
+    color: white;
+    font-size: 11px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    pointer-events: none;
+}
+
+#leyenda b {
+    display: block;
+    margin-bottom: 4px;
+}
+
+#leyenda div {
+    display: flex;
+    align-items: center;
+    margin: 3px 0;
+}
+
+#leyenda span {
+    flex: 0 0 12px;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    margin-right: 6px;
+    border: 1px solid rgba(255,255,255,.4);
+}
+
+/* Controles de zoom */
+#zoom {
+    position: fixed;
+    z-index: 20;
+    right: 12px;
+    bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+}
+
+#zoom button {
+    width: 48px;
+    height: 48px;
+    border: 1px solid rgba(255,255,255,.7);
+    border-radius: 50%;
+    background: rgba(0,0,0,.72);
+    color: white;
+    font-size: 27px;
+    line-height: 1;
+    box-shadow: 0 2px 8px rgba(0,0,0,.35);
+    touch-action: manipulation;
+}
+
+#zoom button:active {
+    background: rgba(40,120,190,.9);
+}
+
+#escala {
+    min-width: 58px;
+    padding: 4px 6px;
+    border-radius: 10px;
+    color: white;
+    background: rgba(0,0,0,.65);
+    text-align: center;
+    font-size: 11px;
+}
+
+/* Evita que el navegador interprete los gestos sobre la escena */
+a-scene canvas {
+    touch-action: none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="aviso">
+    Apunta la cámara al marcador Hiro
+</div>
+
+<div id="estado">
+    Arrastra con un dedo para girar y pellizca con dos dedos para cambiar el tamaño
+</div>
+
+<!-- Leyenda de colores -->
+<div id="leyenda">
+    <b>Código de colores</b>
+
+    <div><span style="background:#e66120"></span>Espira (cobre)</div>
+    <div><span style="background:#00ccff"></span>Campo magnético B</div>
+    <div><span style="background:#ffd900"></span>Corriente i</div>
+    <div><span style="background:#ff0505"></span>Fuerza F</div>
+    <div><span style="background:#0dcc59"></span>Normal n / momento μ</div>
+    <div><span style="background:#ff00d9"></span>Momento de torsión τ</div>
+    <div><span style="background:#e6e6e6"></span>Eje de rotación z</div>
+</div>
+
+<!-- Botones de tamaño -->
+<div id="zoom">
+
+    <button id="mas" type="button" aria-label="Aumentar tamaño">
+        +
+    </button>
+
+    <div id="escala">
+        Tamaño 0.30
+    </div>
+
+    <button id="menos" type="button" aria-label="Reducir tamaño">
+        −
+    </button>
+
+    <button id="reiniciar" type="button"
+        aria-label="Restablecer tamaño"
+        style="font-size:17px">
+        ↺
+    </button>
+
+</div>
+
+<!-- Escena de realidad aumentada -->
+<a-scene
+    embedded
+    vr-mode-ui="enabled:false"
+    renderer="alpha:true; antialias:true; colorManagement:true"
+    arjs="sourceType:webcam; debugUIEnabled:false; detectionMode:mono; trackingMethod:best;">
+
+    <!-- Iluminación -->
+    <a-entity
+        light="type:ambient; intensity:1.2; color:#ffffff">
+    </a-entity>
+
+    <a-entity
+        light="type:directional; intensity:1.6; color:#ffffff"
+        position="1 3 2">
+    </a-entity>
+
+    <a-entity
+        light="type:directional; intensity:0.8; color:#ffffff"
+        position="-2 1 -1">
+    </a-entity>
+
+    <!-- Marcador Hiro -->
+    <a-marker
+        preset="hiro"
+        smooth="true"
+        smoothCount="10"
+        smoothTolerance="0.01"
+        smoothThreshold="5">
+
+        <!-- Modelo 3D -->
+        <a-entity
+            id="modelo"
+            gltf-model="url(torque.glb?v=2)"
+            animation-mixer="clip:*; loop:repeat"
+            scale="0.30 0.30 0.30"
+            position="0 0.15 0"
+            rotation="0 0 0">
+        </a-entity>
+
+    </a-marker>
+
+    <a-entity camera></a-entity>
+
+</a-scene>
+
+<script>
+(() => {
+
+    const modelo = document.getElementById("modelo");
+    const marcador = document.querySelector("a-marker");
+    const escena = document.querySelector("a-scene");
+
+    const etiqueta = document.getElementById("escala");
+    const aviso = document.getElementById("aviso");
+    const estado = document.getElementById("estado");
+
+    // CONFIGURACIÓN DEL TAMAÑO
+    const INICIAL = 0.30;
+    const MIN = 0.05;
+    const MAX = 1.50;
+    const PASO = 0.05;
+
+    // CONFIGURACIÓN DE ROTACIÓN
+    const ROTACION_X_INICIAL = 0;
+    const ROTACION_Y_INICIAL = 0;
+    const SENSIBILIDAD = 0.5;
+
+    let escala = INICIAL;
+
+    let rotacionX = ROTACION_X_INICIAL;
+    let rotacionY = ROTACION_Y_INICIAL;
+
+    // Aplicar tamaño
+    function aplicarEscala(valor) {
+
+        escala = Math.max(
+            MIN,
+            Math.min(MAX, valor)
+        );
+
+        const s = Number(escala.toFixed(2));
+
+        modelo.setAttribute(
+            "scale",
+            `${s} ${s} ${s}`
+        );
+
+        etiqueta.textContent =
+            `Tamaño ${s.toFixed(2)}`;
+    }
+
+    // Aplicar rotación
+    function aplicarRotacion() {
+
+        modelo.setAttribute(
+            "rotation",
+            `${rotacionX} ${rotacionY} 0`
+        );
+    }
+
+    // Botones de zoom
+    document.getElementById("mas")
+        .addEventListener("click", () => {
+            aplicarEscala(escala + PASO);
+        });
+
+    document.getElementById("menos")
+        .addEventListener("click", () => {
+            aplicarEscala(escala - PASO);
+        });
+
+    // Restablecer tamaño y orientación
+    document.getElementById("reiniciar")
+        .addEventListener("click", () => {
+
+            aplicarEscala(INICIAL);
+
+            rotacionX = ROTACION_X_INICIAL;
+            rotacionY = ROTACION_Y_INICIAL;
+
+            aplicarRotacion();
+        });
+
+    // Gestos táctiles
+    const canvas = escena.canvas;
+
+    const punteros = new Map();
+
+    let distanciaInicial = null;
+    let escalaInicial = escala;
+
+    let posicionXAnterior = 0;
+    let posicionYAnterior = 0;
+
+    let arrastrando = false;
+
+    function distancia(p1, p2) {
+
+        return Math.hypot(
+            p2.x - p1.x,
+            p2.y - p1.y
+        );
+    }
+
+    // Iniciar gesto
+    function iniciarGesto(e) {
+
+        if (!canvas || e.target !== canvas) return;
+
+        e.preventDefault();
+
+        punteros.set(e.pointerId, {
+            x: e.clientX,
+            y: e.clientY
+        });
+
+        if (punteros.size === 1) {
+
+            posicionXAnterior = e.clientX;
+            posicionYAnterior = e.clientY;
+
+            arrastrando = true;
+        }
+
+        if (punteros.size === 2) {
+
+            const puntos = Array.from(punteros.values());
+
+            distanciaInicial = distancia(
+                puntos[0],
+                puntos[1]
+            );
+
+            escalaInicial = escala;
+
+            arrastrando = false;
+        }
+
+        try {
+            canvas.setPointerCapture(e.pointerId);
+        } catch (error) {
+            // Algunos navegadores no permiten capturar el puntero.
+        }
+    }
+
+    // Mover dedo o dedos
+    function moverGesto(e) {
+
+        if (!punteros.has(e.pointerId)) return;
+
+        e.preventDefault();
+
+        punteros.set(e.pointerId, {
+            x: e.clientX,
+            y: e.clientY
+        });
+
+        // Un dedo: rotar el modelo
+        if (punteros.size === 1 && arrastrando) {
+
+            const deltaX = e.clientX - posicionXAnterior;
+            const deltaY = e.clientY - posicionYAnterior;
+
+            rotacionY += deltaX * SENSIBILIDAD;
+
+            // Limita la inclinación para evitar voltear el modelo.
+            rotacionX = Math.max(
+                -80,
+                Math.min(80, rotacionX - deltaY * SENSIBILIDAD)
+            );
+
+            aplicarRotacion();
+
+            posicionXAnterior = e.clientX;
+            posicionYAnterior = e.clientY;
+        }
+
+        // Dos dedos: zoom mediante pellizco
+        if (punteros.size === 2 && distanciaInicial) {
+
+            const puntos = Array.from(punteros.values());
+
+            const distanciaActual = distancia(
+                puntos[0],
+                puntos[1]
+            );
+
+            const factor =
+                distanciaActual / distanciaInicial;
+
+            aplicarEscala(
+                escalaInicial * factor
+            );
+        }
+    }
+
+    // Finalizar gesto
+    function finalizarGesto(e) {
+
+        punteros.delete(e.pointerId);
+
+        if (punteros.size < 2) {
+            distanciaInicial = null;
+        }
+
+        if (punteros.size === 1) {
+
+            const punto = Array.from(
+                punteros.values()
+            )[0];
+
+            posicionXAnterior = punto.x;
+            posicionYAnterior = punto.y;
+
+            arrastrando = true;
+
+        } else {
+
+            arrastrando = false;
+        }
+    }
+
+    // Activar controles cuando se cargue la escena
+    escena.addEventListener("loaded", () => {
+
+        const lienzo = escena.canvas;
+
+        if (!lienzo) return;
+
+        lienzo.style.touchAction = "none";
+
+        lienzo.addEventListener(
+            "pointerdown",
+            iniciarGesto
+        );
+
+        lienzo.addEventListener(
+            "pointermove",
+            moverGesto
+        );
+
+        lienzo.addEventListener(
+            "pointerup",
+            finalizarGesto
+        );
+
+        lienzo.addEventListener(
+            "pointercancel",
+            finalizarGesto
+        );
+
+        lienzo.addEventListener(
+            "lostpointercapture",
+            finalizarGesto
+        );
+    });
+
+    // Detectar marcador
+    marcador.addEventListener("markerFound", () => {
+
+        aviso.style.display = "none";
+
+        estado.textContent =
+            "Arrastra para girar · Pellizca para acercar o alejar";
+    });
+
+    marcador.addEventListener("markerLost", () => {
+
+        aviso.style.display = "block";
+    });
+
+    // Detectar errores al cargar el GLB
+    modelo.addEventListener("model-error", () => {
+
+        estado.textContent =
+            "No se pudo cargar torque.glb. Verifica que esté junto a index.html.";
+    });
+
+    // Valores iniciales
+    aplicarEscala(INICIAL);
+    aplicarRotacion();
+
+})();
+</script>
+
+</body>
+</html>
